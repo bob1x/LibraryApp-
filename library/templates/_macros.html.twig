@@ -1,0 +1,10 @@
+{% macro chip(status) %}<span class="chip chip-{{ status }}">{{ status|capitalize }}</span>{% endmacro %}
+{% macro hue(book) %}{{ (book.category.id * 57 + 190) % 360 }}{% endmacro %}
+{% macro cover(book, large) %}
+<div class="cover {{ large ? 'lg' : '' }}" style="--h:{{ (book.category.id * 57 + 190) % 360 }}">
+    <span class="cat">{{ book.category }}</span>
+    <span class="ttl">{{ book.title }}</span>
+    <span class="au">{{ book.authorNames ?: 'Author unknown' }}</span>
+</div>
+{% endmacro %}
+{% macro empty(icon, text) %}<div class="empty"><i class="bi bi-{{ icon }}"></i>{{ text }}</div>{% endmacro %}

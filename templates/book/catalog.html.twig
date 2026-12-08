@@ -1,0 +1,25 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as m %}
+{% block title %}Browse books{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Browse books</h1><p>{{ books|length }} result{{ books|length == 1 ? '' : 's' }}</p></div>
+    {% if is_granted('ROLE_AGENT') %}<a class="btn btn-brand" href="{{ path('staff_book_new') }}"><i class="bi bi-plus-lg me-1"></i> Add book</a>{% endif %}</div>
+<form class="filters" method="get">
+    <div><label class="form-label" for="q">Search</label><input class="form-control" id="q" name="q" value="{{ f.q }}" placeholder="Title, ISBN or keyword"></div>
+    <div><label class="form-label" for="category">Category</label><select class="form-select" id="category" name="category"><option value="">All</option>{% for c in categories %}<option value="{{ c.id }}" {{ f.category == c.id ? 'selected' }}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div><label class="form-label" for="author">Author</label><select class="form-select" id="author" name="author"><option value="">All</option>{% for a in authors %}<option value="{{ a.id }}" {{ f.author == a.id ? 'selected' }}>{{ a.fullName }}</option>{% endfor %}</select></div>
+    <div><label class="form-label" for="publisher">Publisher</label><select class="form-select" id="publisher" name="publisher"><option value="">All</option>{% for p in publishers %}<option value="{{ p.id }}" {{ f.publisher == p.id ? 'selected' }}>{{ p.name }}</option>{% endfor %}</select></div>
+    <div><label class="form-label" for="status">Availability</label><select class="form-select" id="status" name="status"><option value="">Any</option><option value="available" {{ f.status == 'available' ? 'selected' }}>Available</option><option value="reserved" {{ f.status == 'reserved' ? 'selected' }}>Reserved</option><option value="borrowed" {{ f.status == 'borrowed' ? 'selected' }}>Borrowed</option></select></div>
+    <div class="d-flex gap-2"><button class="btn btn-brand">Search</button><a class="btn btn-ghost" href="{{ path('app_books') }}">Clear</a></div>
+</form>
+{% if books %}
+<div class="book-grid">
+    {% for b in books %}
+    <a class="book-card" href="{{ path('app_book_show', {id: b.id}) }}">
+        {{ m.cover(b, false) }}
+        <div class="book-meta">{{ m.chip(b.status) }}<small class="text-muted">{{ b.publicationYear }}</small></div>
+    </a>
+    {% endfor %}
+</div>
+{% else %}<div class="card-x">{{ m.empty('search', 'No book matches these filters. Try fewer filters or a shorter keyword.') }}</div>{% endif %}
+{% endblock %}

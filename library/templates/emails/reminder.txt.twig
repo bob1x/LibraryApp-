@@ -1,0 +1,10 @@
+{{ message }}
+
+----------------------------------------
+Book: {{ loan.book.title }}
+Due date: {{ due }}
+{% if daysLate > 0 %}Late by: {{ daysLate }} day{{ daysLate > 1 ? 's' }}{% else %}Status: {{ daysLate == 0 ? 'due today' : 'due in ' ~ (-daysLate) ~ ' day(s)' }}{% endif %}
+
+----------------------------------------
+Automatic message from the library's reminder agent.
+You receive it because you agreed to reminders.

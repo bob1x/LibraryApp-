@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Library{% endblock %} · ISET Sfax Library</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{{ asset('css/app.css') }}" rel="stylesheet">
+</head>
+<body>
+{% block body %}
+{% set route = app.request.attributes.get('_route') %}
+<div class="topbar-m"><button type="button" id="menu-btn" aria-label="Open menu"><i class="bi bi-list"></i></button><b class="display">ISET Library</b></div>
+<div class="shell">
+    <aside class="side" id="side">
+        <a class="brand" href="{{ path('app_home') }}">
+            <span class="brand-mark"><i class="bi bi-journal-bookmark-fill"></i></span>
+            <span><b>ISET Library</b><small>Sfax · Computer science dept.</small></span>
+        </a>
+        {% set is_agent = is_granted('ROLE_AGENT') %}
+        <a class="nav {{ route == 'app_home' ? 'active' }}" href="{{ path('app_home') }}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+        <a class="nav {{ route starts with 'app_book' ? 'active' }}" href="{{ path('app_books') }}"><i class="bi bi-search"></i> Browse books</a>
+        {% if not is_agent %}
+            <a class="nav {{ route == 'app_my_activity' ? 'active' }}" href="{{ path('app_my_activity') }}"><i class="bi bi-bookmark-check"></i> My reservations &amp; loans</a>
+        {% else %}
+            <div class="nav-group">Circulation</div>
+            <a class="nav {{ route == 'staff_reservations' ? 'active' }}" href="{{ path('staff_reservations') }}"><i class="bi bi-hand-index-thumb"></i> Reservations &amp; lending</a>
+            <a class="nav {{ route == 'staff_loans' ? 'active' }}" href="{{ path('staff_loans') }}"><i class="bi bi-arrow-left-right"></i> Loans &amp; returns</a>
+            <a class="nav {{ route == 'staff_unreturned' ? 'active' }}" href="{{ path('staff_unreturned') }}"><i class="bi bi-exclamation-diamond"></i> Not returned</a>
+            <div class="nav-group">Catalogue</div>
+            <a class="nav {{ route starts with 'staff_book_' ? 'active' }}" href="{{ path('staff_book_index') }}"><i class="bi bi-book"></i> Books</a>
+            <a class="nav {{ route starts with 'staff_category_' ? 'active' }}" href="{{ path('staff_category_index') }}"><i class="bi bi-tags"></i> Categories</a>
+            <a class="nav {{ route starts with 'staff_author_' ? 'active' }}" href="{{ path('staff_author_index') }}"><i class="bi bi-person-lines-fill"></i> Authors</a>
+            <a class="nav {{ route starts with 'staff_publisher_' ? 'active' }}" href="{{ path('staff_publisher_index') }}"><i class="bi bi-building"></i> Publishers</a>
+            <div class="nav-group">People</div>
+            <a class="nav {{ route == 'staff_users' ? 'active' }}" href="{{ path('staff_users') }}"><i class="bi bi-people"></i> Users</a>
+        {% endif %}
+        <div class="nav-group">Assistant</div>
+        <a class="nav {{ route == 'app_ai' ? 'active' }}" href="{{ path('app_ai') }}"><i class="bi bi-stars"></i> {{ is_agent ? 'AI agents' : 'Ask the librarian' }}</a>
+        {% if is_agent %}{% set unread = agent_unread() %}
+        <a class="nav {{ route == 'staff_agent' ? 'active' }}" href="{{ path('staff_agent', unread ? {tab: 'handle'} : {}) }}"><i class="bi bi-{{ unread ? 'bell-fill' : 'bell' }}"></i> Reminder agent{% if unread %} <span class="badge rounded-pill text-bg-danger ms-auto" title="{{ unread }} notification(s)">{{ unread }}</span>{% endif %}</a>
+        {% endif %}
+        <div class="side-foot">
+            <span class="avatar">{{ app.user.initials }}</span>
+            <span class="who"><b>{{ app.user.fullName }}</b><small>{{ is_agent ? 'Library agent' : 'Student' }}</small></span>
+            <a href="{{ path('app_logout') }}" title="Sign out" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></a>
+        </div>
+    </aside>
+    <main class="main">
+        {% for type, msgs in app.flashes %}{% for m in msgs %}
+            <div class="alert alert-{{ type }} d-flex align-items-center gap-2" role="alert" style="border-radius:12px"><i class="bi bi-{{ type == 'success' ? 'check-circle' : (type == 'danger' ? 'x-octagon' : 'info-circle') }}"></i><div>{{ m }}</div></div>
+        {% endfor %}{% endfor %}
+        {% block content %}{% endblock %}
+    </main>
+</div>
+<script>document.getElementById('menu-btn')?.addEventListener('click',()=>document.getElementById('side').classList.toggle('open'));</script>
+{% endblock %}
+
+{% if app.user %}
+{% set staff = is_granted('ROLE_AGENT') %}
+<div id="lib-ai-config" hidden data-csrf="{{ csrf_token('ai') }}" data-chat="{{ path('app_ai_chat') }}" data-book="{{ path('app_book_show', {id: 0}) }}" data-uid="{{ app.user.id }}"></div>
+<button type="button" id="ai-fab" class="ai-fab" aria-label="Open the library assistant" aria-expanded="false" aria-controls="ai-window">
+    <i class="bi bi-chat-dots-fill ico-open"></i><i class="bi bi-x-lg ico-close"></i>
+</button>
+<section id="ai-window" class="ai-window" role="dialog" aria-modal="false" aria-labelledby="ai-title" aria-hidden="true">
+    <header class="ai-head">
+        <span class="ai-avatar"><i class="bi bi-stars"></i></span>
+        <div class="flex-grow-1 min-w-0"><b id="ai-title">Library assistant</b><small><span class="dot"></span> {{ staff ? 'Staff mode · full access' : 'Student mode' }}</small></div>
+        <button type="button" class="ai-icon" data-clear title="New conversation" aria-label="New conversation"><i class="bi bi-arrow-counterclockwise"></i></button>
+        <button type="button" class="ai-icon" data-close title="Close" aria-label="Close the assistant"><i class="bi bi-chevron-down"></i></button>
+    </header>
+    <div class="ai-log" aria-live="polite">
+        <div class="msg a welcome">Hi {{ app.user.fullName|split(' ')|first }} 👋 I can help with {{ staff ? 'books, loans, reservations, members, overdue cases, statistics and the reminder agent' : 'finding books, availability, your reservations and loans, and the borrowing rules' }}. What do you need?</div>
+    </div>
+    <div class="ai-suggest">
+        {% if staff %}
+            <button type="button">Which loans are overdue?</button><button type="button">Reservations waiting for pickup</button><button type="button">Summary of the library today</button>
+        {% else %}
+            <button type="button">What are my current loans?</button><button type="button">Is Clean Code available?</button><button type="button">How do I reserve a book?</button>
+        {% endif %}
+    </div>
+    <form class="ai-input">
+        <textarea rows="1" maxlength="1000" placeholder="Ask anything about the library…" aria-label="Your message"></textarea>
+        <button type="submit" class="ai-send" aria-label="Send"><i class="bi bi-arrow-up"></i></button>
+    </form>
+    <div class="ai-foot">AI answers can be wrong — check important details at the desk.</div>
+</section>
+<script src="{{ asset('js/assistant.js') }}" defer></script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

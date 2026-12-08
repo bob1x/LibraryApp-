@@ -1,0 +1,120 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as m %}
+{% block title %}Reminder agent{% endblock %}
+{% block content %}
+{% set levelChip = {reminder: 'chip-reserved', slight: 'chip-borrowed', serious: 'chip-overdue', severe: 'chip-bad'} %}
+{% set actionIcon = {remind: 'envelope', wait: 'hourglass-split', flag: 'bell'} %}
+<div class="page-head"><div>
+    <h1>Reminder agent</h1>
+    <p>The AI proposes, the rules decide. Reminders, follow-ups and flags for late loans.</p>
+</div>
+<form method="post" action="{{ path('staff_agent_run') }}" class="d-flex align-items-center gap-3 flex-wrap" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').innerHTML='<span class=\'spinner-border spinner-border-sm me-1\'></span> The agent is working…'">
+    <input type="hidden" name="_token" value="{{ csrf_token('agent-run') }}">
+    <label class="form-check m-0"><input class="form-check-input" type="checkbox" name="real" value="1" onchange="return !this.checked || confirm('Reminders will really be e-mailed. Continue?') || (this.checked=false)"> <span class="form-check-label">Really send the e-mails</span></label>
+    <button class="btn btn-brand"><i class="bi bi-play-fill me-1"></i> Run the agent</button>
+</form></div>
+
+<div class="stats">
+    <div class="stat"><div class="n">{{ prepared }}</div><div class="l">Reminders prepared (7 days)</div></div>
+    <div class="stat {{ toHandle ? 'alert-s' }}"><div class="n">{{ toHandle|length }}</div><div class="l">Cases to handle</div></div>
+    <div class="stat"><div class="n">{{ later|length }}</div><div class="l">Cases to review</div></div>
+</div>
+
+<div class="agent-tabs" role="tablist">
+{% for key, t in {overview: ['info-circle', 'Overview'], handle: ['exclamation-octagon', 'To handle'], decisions: ['list-check', 'Decisions'], later: ['calendar-event', 'Review later'], technical: ['cpu', 'Technical details']} %}
+    <button type="button" class="{{ tab == key ? 'on' }}" onclick="location.search='?tab={{ key }}'"><i class="bi bi-{{ t[0] }}"></i> {{ t[1] }}{% if key == 'handle' and toHandle %} <span class="badge rounded-pill text-bg-danger">{{ toHandle|length }}</span>{% endif %}</button>
+{% endfor %}
+</div>
+
+<section class="card-x">
+{% if tab == 'handle' %}
+    <h3>Late loans flagged to the librarian, book not returned</h3>
+    {% if toHandle %}
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Book</th><th>Member</th><th>Level</th><th>Flagged on</th><th>Note</th><th></th></tr></thead><tbody>
+    {% for d in toHandle %}{% set l = d.loan %}
+        <tr><td><b>{{ l.book.title }}</b></td><td>{{ l.student.fullName }}<div class="text-muted small">{{ l.student.email }}</div></td>
+            <td><span class="chip {{ levelChip[d.level] ?? '' }}">{{ d.level|level_label }}</span><div class="small text-muted">due {{ l.dueAt|date('d M Y') }}</div></td>
+            <td>{{ d.createdAt|date('d M Y H:i') }}</td><td class="small">{{ d.staffNote }}</td>
+            <td class="text-end"><form method="post" action="{{ path('staff_return', {id: l.id}) }}"><input type="hidden" name="_token" value="{{ csrf_token('return' ~ l.id) }}"><button class="btn btn-ghost btn-sm">Mark returned</button></form></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+    {% else %}{{ m.empty('check2-circle', 'No flagged case waiting.') }}{% endif %}
+
+{% elseif tab == 'decisions' %}
+    <h3>Recent decisions</h3>
+    {% if decisions %}
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Loan</th><th>Level</th><th>Decision</th><th>Reason</th><th>Delivery</th></tr></thead><tbody>
+    {% for d in decisions %}
+        <tr>
+            <td class="small text-nowrap">{{ d.createdAt|date('d M H:i') }}{% if d.run.simulation %}<div><span class="badge text-bg-light">simulation</span></div>{% endif %}</td>
+            <td><b>{{ d.loan.book.title }}</b><div class="text-muted small">{{ d.loan.student.fullName }}</div></td>
+            <td><span class="chip {{ levelChip[d.level] ?? '' }}">{{ d.level|level_label }}</span><div class="small text-muted">{{ d.daysLate > 0 ? d.daysLate ~ ' day(s) late' : (d.daysLate == 0 ? 'due today' : 'due in ' ~ (-d.daysLate) ~ ' day(s)') }}</div></td>
+            <td class="text-nowrap"><i class="bi bi-{{ actionIcon[d.action] ?? 'dot' }}"></i> {{ d.action }}<div class="small text-muted">{{ d.source == 'ai' ? 'AI' : 'rules' }}</div></td>
+            <td class="small" style="max-width:420px">{{ d.reason }}
+                {% if d.message %}<details class="mt-1"><summary>Message{% if d.messageReplaced %} <span class="badge text-bg-warning">replaced by template</span>{% endif %}</summary><div class="p-2 mt-1" style="background:#f6f8fc;border-radius:8px;white-space:pre-line"><b>{{ d.subject }}</b>
+{{ d.message }}</div></details>{% endif %}
+                {% if d.memory %}<div class="text-muted mt-1"><i class="bi bi-journal-bookmark"></i> {{ d.memory }}</div>{% endif %}</td>
+            <td class="small">{% if d.action == 'remind' %}<span class="badge {{ {sent: 'text-bg-success', simulated: 'text-bg-secondary', failed: 'text-bg-danger', no_server: 'text-bg-warning'}[d.delivery] ?? 'text-bg-light' }}">{{ d.delivery|delivery_label }}</span>{% if d.deliveryError %}<div class="text-danger small">{{ d.deliveryError }}</div>{% endif %}{% elseif d.action == 'flag' %}{{ d.run.simulation ? 'Notification simulated' : 'Librarian notified' }}{% else %}—{% endif %}</td>
+        </tr>
+    {% endfor %}
+    </tbody></table></div>
+    {% else %}{{ m.empty('robot', 'No decisions yet. Run the agent.') }}{% endif %}
+
+{% elseif tab == 'later' %}
+    <h3>Follow-ups scheduled by the agent</h3>
+    {% if later %}
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Review on</th><th>Book</th><th>Member</th><th>Last decision</th></tr></thead><tbody>
+    {% for d in later %}
+        <tr><td class="text-nowrap"><b>{{ d.followUpAt|date('d M Y') }}</b></td><td>{{ d.loan.book.title }}</td><td>{{ d.loan.student.fullName }}</td>
+            <td class="small"><span class="chip {{ levelChip[d.level] ?? '' }}">{{ d.level|level_label }}</span> {{ d.action }} — {{ d.reason }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+    {% else %}{{ m.empty('calendar-check', 'No follow-up scheduled (simulations do not create any).') }}{% endif %}
+
+{% elseif tab == 'technical' %}
+    <h3>Runs</h3>
+    {% if runs %}
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Started</th><th>Trigger</th><th>Mode</th><th>Status</th><th>Summary</th></tr></thead><tbody>
+    {% for r in runs %}
+        <tr style="cursor:pointer" onclick="document.getElementById('steps-{{ r.id }}').classList.toggle('d-none')">
+            <td>{{ r.id }}</td><td class="text-nowrap">{{ r.createdAt|date('d M Y H:i:s') }}</td>
+            <td>{{ {auto: 'automatic', platform: 'platform', cli: 'terminal'}[r.trigger] ?? r.trigger }}</td>
+            <td>{{ r.simulation ? 'simulation' : 'real' }}</td>
+            <td><span class="badge {{ {done: 'text-bg-success', failed: 'text-bg-danger', abandoned: 'text-bg-warning', running: 'text-bg-primary', pending: 'text-bg-secondary'}[r.status] }}">{{ {done: 'finished', failed: 'failed', abandoned: 'abandoned', running: 'running', pending: 'pending'}[r.status] }}</span></td>
+            <td class="small">{% if r.summary %}{{ r.summary.handled ?? 0 }} handled · {{ r.summary.remind ?? 0 }} reminder(s) · {{ r.summary.wait ?? 0 }} wait(s) · {{ r.summary.flag ?? 0 }} flag(s) · AI {{ r.summary.ai ?? 0 }} / rules {{ r.summary.rules ?? 0 }}{% endif %}{% if r.error %}<div class="text-danger">{{ r.error }}</div>{% endif %} <i class="bi bi-chevron-down text-muted"></i></td>
+        </tr>
+        <tr id="steps-{{ r.id }}" class="d-none"><td colspan="6" style="background:#f8fafc"><ol class="small mb-0">
+            {% for s in r.steps %}<li><code>{{ s.at }}</code> <b>{{ s.step }}</b> {{ s.detail }}</li>{% else %}<li class="text-muted">No steps.</li>{% endfor %}
+        </ol></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+    {% else %}{{ m.empty('cpu', 'No runs yet.') }}{% endif %}
+
+{% else %}
+    <h3>How it works</h3>
+    <div class="row g-3 mb-4">
+    {% for s in [
+        ['eye', '1. Observe', 'PHP reads the unreturned loans, works out the days late and the level (reminder, slightly, seriously or severely late).'],
+        ['shield-check', '2. Apply the rules', 'PHP sets the allowed actions, removes duplicates (one action per level, 24 h between two reminders, consent) and keeps the 5 most serious cases.'],
+        ['stars', '3. Reason', 'The AI checks its tools (member history, previous reminders, availability) and proposes a decision in JSON. Without AI, the rules decide alone.'],
+        ['send-check', '4. Validate and act', 'The validator checks the action, title, date, and that there is no fine or link. Then: e-mail, notification or scheduled follow-up, and memory.'],
+    ] %}
+        <div class="col-md-6 col-xl-3"><div class="p-3 h-100" style="background:#f6f8fc;border-radius:12px"><i class="bi bi-{{ s[0] }} fs-4 text-primary"></i><h4 class="h6 mt-2 mb-1">{{ s[1] }}</h4><p class="text-muted small mb-0">{{ s[2] }}</p></div></div>
+    {% endfor %}
+    </div>
+    <h3>Automatic run</h3>
+    <table class="tbl"><tbody>
+        <tr><th style="width:220px">Frequency</th><td><code>{{ cron }}</code> {% if cron == '0 8 * * *' %}— every day at 8:00{% endif %} · {{ simulationAuto ? 'as a simulation (AGENT_SIMULATION_AUTO=1)' : 'in real mode' }}</td></tr>
+        <tr><th>Next</th><td>{{ nextRun|date('d M Y, H:i') }} <span class="text-muted small">(if the worker is running: <code>php bin/console messenger:consume scheduler_default</code>)</span></td></tr>
+        <tr><th>Last</th><td>{% if lastAuto %}{{ lastAuto.createdAt|date('d M Y, H:i') }} — {{ lastAuto.status }}{% else %}<span class="text-muted">none yet</span>{% endif %}</td></tr>
+    </tbody></table>
+    <h3 class="mt-4">Reminder levels</h3>
+    <table class="tbl"><thead><tr><th>Level</th><th>Situation</th><th>Possible actions</th></tr></thead><tbody>
+        <tr><td><span class="chip chip-reserved">Reminder</span></td><td>Due in 0 to 2 days</td><td>remind or wait</td></tr>
+        <tr><td><span class="chip chip-borrowed">Slightly late</span></td><td>1 to 3 days late</td><td>remind or wait</td></tr>
+        <tr><td><span class="chip chip-overdue">Seriously late</span></td><td>4 to 6 days late</td><td>remind, wait or flag</td></tr>
+        <tr><td><span class="chip chip-bad">Severely late</span></td><td>7 days late or more</td><td>flag or remind</td></tr>
+    </tbody></table>
+{% endif %}
+</section>
+{% endblock %}

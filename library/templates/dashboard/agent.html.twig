@@ -1,0 +1,40 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as m %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Good to see you, {{ app.user.fullName|split(' ')|first }}</h1><p>Here is what needs attention at the desk today.</p></div>
+    <a class="btn btn-brand" href="{{ path('staff_reservations') }}"><i class="bi bi-hand-index-thumb me-1"></i> Lend a reserved book</a></div>
+
+<div class="stats">
+    <div class="stat"><div class="n">{{ total }}</div><div class="l">Books in catalogue</div></div>
+    <div class="stat"><div class="n">{{ available }}</div><div class="l">Available now</div></div>
+    <div class="stat"><div class="n">{{ reserved }}</div><div class="l">Reserved, waiting pickup</div></div>
+    <div class="stat"><div class="n">{{ borrowed }}</div><div class="l">On loan</div></div>
+    <div class="stat {{ overdue ? 'alert-s' }}"><div class="n">{{ overdue|length }}</div><div class="l">Overdue loans</div></div>
+    <div class="stat"><div class="n">{{ students }}</div><div class="l">Registered users</div></div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card-x flush">
+            <div class="d-flex justify-content-between align-items-center p-3 pb-2"><h3 class="m-0">Overdue loans</h3><a href="{{ path('staff_agent') }}" class="btn btn-ghost btn-sm"><i class="bi bi-bell me-1"></i>Reminder agent</a></div>
+            {% if overdue %}
+            <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Book</th><th>Reader</th><th>Due</th><th></th></tr></thead><tbody>
+            {% for l in overdue %}<tr><td><b>{{ l.book.title }}</b></td><td>{{ l.student.fullName }}</td><td><span class="chip chip-overdue">{{ l.daysLate }} days late</span></td>
+                <td class="text-end"><form method="post" action="{{ path('staff_return', {id: l.id}) }}"><input type="hidden" name="_token" value="{{ csrf_token('return' ~ l.id) }}"><button class="btn btn-ghost btn-sm">Mark returned</button></form></td></tr>{% endfor %}
+            </tbody></table></div>
+            {% else %}{{ m.empty('check2-circle', 'Nothing is overdue. Nice.') }}{% endif %}
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card-x mb-4"><h3>Most borrowed categories</h3>
+            {% set max = topCats ? (topCats|first).n : 1 %}
+            {% for c in topCats %}<div class="bar-row"><span>{{ c.name }}</span><span class="bar"><i style="width:{{ (c.n / max * 100)|round }}%"></i></span><b>{{ c.n }}</b></div>
+            {% else %}{{ m.empty('bar-chart', 'No loans yet.') }}{% endfor %}
+        </div>
+        <div class="card-x"><h3>Latest loans</h3>
+            {% for l in recent %}<div class="d-flex justify-content-between py-2 {{ not loop.last ? 'border-bottom' }}"><span><b>{{ l.book.title }}</b><br><small class="text-muted">{{ l.student.fullName }}</small></span>{{ m.chip(l.isReturned ? 'returned' : (l.isOverdue ? 'overdue' : 'borrowed')) }}</div>{% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

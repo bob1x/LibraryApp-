@@ -1,0 +1,19 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as m %}
+{% block title %}Loans & returns{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Loans &amp; returns</h1><p>Every borrowing and its return date.</p></div>
+    <a class="btn btn-brand" href="{{ path('staff_reservations') }}"><i class="bi bi-hand-index-thumb me-1"></i> Lend a reserved book</a></div>
+<div class="agent-tabs">
+    {% for key, label in {all: 'All', open: 'Open', overdue: 'Overdue', returned: 'Returned'} %}
+        <a href="{{ path('staff_loans', {show: key}) }}" style="text-decoration:none"><button type="button" class="{{ filter == key ? 'on' }}">{{ label }}</button></a>
+    {% endfor %}
+</div>
+<div class="card-x flush">
+{% if loans %}<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Book</th><th>Reader</th><th>Borrowed</th><th>Due</th><th>Returned</th><th>Status</th><th></th></tr></thead><tbody>
+{% for l in loans %}<tr><td><b>{{ l.book.title }}</b></td><td>{{ l.student.fullName }}</td><td>{{ l.borrowedAt|date('d M Y') }}</td><td>{{ l.dueAt|date('d M Y') }}</td><td>{{ l.returnedAt ? l.returnedAt|date('d M Y') : '—' }}</td>
+<td>{{ m.chip(l.isReturned ? 'returned' : (l.isOverdue ? 'overdue' : 'borrowed')) }}</td>
+<td class="text-end">{% if not l.isReturned %}<form method="post" action="{{ path('staff_return', {id: l.id}) }}"><input type="hidden" name="_token" value="{{ csrf_token('return' ~ l.id) }}"><button class="btn btn-brand btn-sm">Register return</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}{{ m.empty('arrow-left-right', 'No loans in this view.') }}{% endif %}
+</div>
+{% endblock %}

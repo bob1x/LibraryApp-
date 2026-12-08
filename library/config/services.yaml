@@ -1,0 +1,31 @@
+parameters:
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Entity/'
+            - '../src/Kernel.php'
+
+    App\Service\Ai\LlmClient:
+        arguments:
+            $baseUrl: '%env(AI_BASE_URL)%'
+            $apiKey: '%env(AI_API_KEY)%'
+            $model: '%env(AI_MODEL)%'
+
+    App\Service\Agent\ReminderMailer:
+        arguments:
+            $fromAddress: '%env(MAILER_FROM)%'
+            $mailerDsn: '%env(MAILER_DSN)%'
+
+    App\Scheduler\AgentSchedule:
+        arguments:
+            $cron: '%env(AGENT_CRON)%'
+
+    App\MessageHandler\RunReminderAgentHandler:
+        arguments:
+            $simulationAuto: '%env(bool:AGENT_SIMULATION_AUTO)%'

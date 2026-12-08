@@ -1,0 +1,14 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ isNew ? 'Add' : 'Edit' }} {{ meta.singular|lower }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ isNew ? 'Add' : 'Edit' }} {{ meta.singular|lower }}</h1></div></div>
+<div class="card-x" style="max-width:720px">
+    {{ form_start(form) }}
+        {{ form_widget(form) }}
+        <div class="d-flex gap-2 mt-3">
+            <button class="btn btn-brand" type="submit">Save {{ meta.singular|lower }}</button>
+            <a class="btn btn-ghost" href="{{ path(meta.prefix ~ 'index') }}">Cancel</a>
+        </div>
+    {{ form_end(form) }}
+</div>
+{% endblock %}

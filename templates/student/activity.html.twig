@@ -1,0 +1,15 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as m %}
+{% block title %}My reservations & loans{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My reservations &amp; loans</h1><p>Your full history with the library.</p></div></div>
+<div class="card-x flush mb-4"><div class="p-3 pb-2"><h3 class="m-0">Reservations</h3></div>
+{% if reservations %}<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Book</th><th>Reserved</th><th>Hold ends</th><th>Status</th><th></th></tr></thead><tbody>
+{% for r in reservations %}<tr><td><a href="{{ path('app_book_show', {id: r.book.id}) }}"><b>{{ r.book.title }}</b></a></td><td>{{ r.createdAt|date('d M, H:i') }}</td><td>{{ r.expiresAt|date('d M, H:i') }}</td><td>{{ m.chip(r.status) }}</td>
+<td class="text-end">{% if r.status == 'active' %}<form method="post" action="{{ path('app_reservation_cancel', {id: r.id}) }}"><input type="hidden" name="_token" value="{{ csrf_token('cancel' ~ r.id) }}"><button class="btn btn-ghost btn-sm">Cancel</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}{{ m.empty('bookmark', 'You have not reserved any book yet.') }}{% endif %}</div>
+<div class="card-x flush"><div class="p-3 pb-2"><h3 class="m-0">Loans</h3></div>
+{% if loans %}<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Book</th><th>Borrowed</th><th>Due</th><th>Returned</th><th>Status</th></tr></thead><tbody>
+{% for l in loans %}<tr><td><b>{{ l.book.title }}</b></td><td>{{ l.borrowedAt|date('d M Y') }}</td><td>{{ l.dueAt|date('d M Y') }}</td><td>{{ l.returnedAt ? l.returnedAt|date('d M Y') : '—' }}</td><td>{{ m.chip(l.isReturned ? 'returned' : (l.isOverdue ? 'overdue' : 'borrowed')) }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}{{ m.empty('book', 'No loans yet.') }}{% endif %}</div>
+{% endblock %}

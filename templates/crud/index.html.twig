@@ -1,0 +1,22 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as m %}
+{% block title %}{{ meta.title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ meta.title }}</h1><p>{{ rows|length }} record{{ rows|length == 1 ? '' : 's' }}</p></div>
+    <a class="btn btn-brand" href="{{ path(meta.prefix ~ 'new') }}"><i class="bi bi-plus-lg me-1"></i> Add {{ meta.singular|lower }}</a></div>
+<div class="card-x flush">
+{% if rows %}
+<div class="tbl-wrap"><table class="tbl">
+    <thead><tr>{% for c in meta.columns %}<th>{{ c }}</th>{% endfor %}<th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}<tr>
+        {% for cell in r.cells %}<td>{% if meta.columns[loop.index0] == 'Status' %}{{ m.chip(cell) }}{% elseif loop.first %}<b>{{ cell }}</b>{% else %}{{ cell ?: '—' }}{% endif %}</td>{% endfor %}
+        <td class="text-end text-nowrap">
+            <a class="btn btn-ghost btn-sm" href="{{ path(meta.prefix ~ 'edit', {id: r.id}) }}">Edit</a>
+            <form method="post" action="{{ path(meta.prefix ~ 'delete', {id: r.id}) }}" class="d-inline" onsubmit="return confirm('Delete this {{ meta.singular|lower }}?')">
+                <input type="hidden" name="_token" value="{{ csrf_token('delete' ~ r.id) }}"><button class="btn btn-ghost btn-sm text-danger">Delete</button></form>
+        </td></tr>{% endfor %}
+    </tbody></table></div>
+{% else %}{{ m.empty(meta.icon, 'Nothing here yet. Add your first ' ~ meta.singular|lower ~ '.') }}{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as m %}
+{% block title %}Reservations & lending{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Reservations &amp; lending</h1><p>A book can only be lent against an active reservation. Holds expire after 24 hours.</p></div></div>
+<div class="card-x flush mb-4"><div class="p-3 pb-2"><h3 class="m-0">Waiting for pickup</h3></div>
+{% if active %}<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Book</th><th>Reader</th><th>Reserved</th><th>Hold ends</th><th></th></tr></thead><tbody>
+{% for r in active %}<tr><td><b>{{ r.book.title }}</b></td><td>{{ r.student.fullName }}<br><small class="text-muted">{{ r.student.studentNumber }}</small></td><td>{{ r.createdAt|date('d M, H:i') }}</td>
+<td>{{ r.expiresAt|date('d M, H:i') }}</td>
+<td class="text-end"><form method="post" action="{{ path('staff_lend', {id: r.id}) }}"><input type="hidden" name="_token" value="{{ csrf_token('lend' ~ r.id) }}"><button class="btn btn-brand btn-sm"><i class="bi bi-box-arrow-up-right me-1"></i> Lend ({{ constant('App\\Service\\LibraryService::LOAN_DAYS') }} days)</button></form></td></tr>{% endfor %}
+</tbody></table></div>{% else %}{{ m.empty('hand-index-thumb', 'No reservation is waiting. Students reserve books from the catalogue.') }}{% endif %}</div>
+<div class="card-x flush"><div class="p-3 pb-2"><h3 class="m-0">Recent history</h3></div>
+{% if history %}<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Book</th><th>Reader</th><th>Reserved</th><th>Outcome</th></tr></thead><tbody>
+{% for r in history %}<tr><td>{{ r.book.title }}</td><td>{{ r.student.fullName }}</td><td>{{ r.createdAt|date('d M, H:i') }}</td><td>{{ m.chip(r.status) }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}{{ m.empty('clock-history', 'No history yet.') }}{% endif %}</div>
+{% endblock %}

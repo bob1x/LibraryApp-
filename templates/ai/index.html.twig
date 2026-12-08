@@ -1,0 +1,193 @@
+{% extends 'base.html.twig' %}
+{% block title %}AI agents{% endblock %}
+{% block content %}
+{% set agent = is_granted('ROLE_AGENT') %}
+<div class="page-head"><div>
+    <h1>{{ agent ? 'AI agents' : 'Ask the librarian' }}</h1>
+    <p>{{ agent ? 'Six assistants that read your catalogue and loans. They suggest; you decide.' : 'Tell us what you feel like reading, or ask anything about borrowing.' }}</p>
+</div></div>
+
+<div class="agent-tabs" role="tablist">
+    <button type="button" data-tab="recommend" class="on"><i class="bi bi-lightbulb"></i> Find a book</button>
+    <button type="button" data-tab="assist"><i class="bi bi-chat-dots"></i> Ask the library</button>
+    {% if agent %}
+    <button type="button" data-tab="analyze"><i class="bi bi-pie-chart"></i> Catalogue analysis</button>
+    <button type="button" data-tab="acquisition"><i class="bi bi-cart-plus"></i> Acquisitions</button>
+    <button type="button" data-tab="audit"><i class="bi bi-patch-check"></i> Record check</button>
+    <button type="button" data-tab="overdue"><i class="bi bi-envelope-exclamation"></i> Overdue follow-up</button>
+    {% endif %}
+</div>
+
+<section class="panel on card-x" id="p-recommend">
+    <h3>Describe what you want to read</h3>
+    <form class="d-flex gap-2" data-form="recommend"><input class="form-control" name="message" maxlength="600" placeholder="e.g. a short novel about absurdity, or something to improve my coding style" aria-label="Describe the book you want"><button class="btn btn-brand text-nowrap">Recommend</button></form>
+    <div class="suggest" data-fill="recommend">
+        <button type="button">A short novel I can finish in a weekend</button><button type="button">Books to write cleaner code</button><button type="button">Understanding the history of humankind</button>
+    </div>
+    <div id="out-recommend"></div>
+</section>
+
+<section class="panel card-x" id="p-assist">
+    <h3>Questions about books, availability and borrowing rules</h3>
+    <div class="chat" id="chat"><div class="msg a">Hi! I can check availability, explain how reservations and loans work, or find a book. What do you need?</div></div>
+    <div class="suggest" data-fill="assist">
+        <button type="button">How long can I keep a book?</button><button type="button">Is Clean Code available?</button><button type="button">What happens if I don't pick up my reservation?</button>
+    </div>
+    <form class="d-flex gap-2" data-form="assist"><input class="form-control" name="message" maxlength="600" placeholder="Type your question" aria-label="Your question"><button class="btn btn-brand">Send</button></form>
+</section>
+
+{% if agent %}
+<section class="panel card-x" id="p-analyze">
+    <h3>Ask about the catalogue</h3>
+    <form class="d-flex gap-2" data-form="analyze"><input class="form-control" name="message" maxlength="600" placeholder="Leave empty for a full overview" aria-label="Question about the catalogue"><button class="btn btn-brand text-nowrap">Analyse</button></form>
+    <div class="suggest" data-fill="analyze"><button type="button">Which categories have the fewest books?</button><button type="button">Which publishers are most represented?</button><button type="button">How is the catalogue spread across decades?</button></div>
+    <div id="out-analyze"></div>
+</section>
+
+<section class="panel card-x" id="p-acquisition">
+    <h3>What should we buy next?</h3>
+    <p class="text-muted">Compares borrowing demand with catalogue coverage and proposes priorities. Example titles are suggestions to verify.</p>
+    <button class="btn btn-brand" data-run="acquisition">Analyse demand</button>
+    <div id="out-acquisition" class="mt-3"></div>
+</section>
+
+<section class="panel card-x" id="p-audit">
+    <h3>Check catalogue records</h3>
+    <p class="text-muted">Finds missing or inconsistent data (ISBN checksum, authors, summary, year, duplicates) and drafts corrections. Nothing is changed automatically.</p>
+    <button class="btn btn-brand" data-run="audit">Scan all books</button>
+    <div id="out-audit" class="mt-3"></div>
+</section>
+
+<section class="panel card-x" id="p-overdue">
+    <h3>Overdue loans: draft reminders</h3>
+    <p class="text-muted">Finds late loans, groups them by reader and writes a personalised e-mail. You review and approve each one before it is sent.</p>
+    <button class="btn btn-brand" data-run="overdue">Find overdue loans &amp; draft e-mails</button>
+    <div id="out-overdue" class="mt-3"></div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CSRF = '{{ csrf_token('ai') }}';
+const API = '{{ path('app_ai') }}/api/';
+const SEND_URL = '{{ is_granted('ROLE_AGENT') ? path('staff_ai_overdue_send') : '' }}';
+const BOOK_URL = id => '{{ path('app_book_show', {id: 0}) }}'.replace('/0', '/' + id);
+const EDIT_URL = id => '{{ is_granted('ROLE_AGENT') ? path('staff_book_edit', {id: 0}) : '' }}'.replace('/0/', '/' + id + '/');
+const chatHistory = [];
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const md = text => {
+  const lines = esc(text).split('\n'); let html = '', list = false;
+  for (const l of lines) {
+    const m = l.match(/^\s*[-*•]\s+(.*)/);
+    if (m) { if (!list) { html += '<ul>'; list = true; } html += '<li>' + m[1] + '</li>'; }
+    else { if (list) { html += '</ul>'; list = false; } html += l.trim() ? '<p class="mb-2">' + l + '</p>' : ''; }
+  }
+  return (html + (list ? '</ul>' : '')).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+};
+const thinking = '<span class="thinking" aria-label="Thinking"><i></i><i></i><i></i></span>';
+const chip = s => `<span class="chip chip-${esc(s)}">${esc(s[0].toUpperCase() + s.slice(1))}</span>`;
+const hue = t => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+
+async function api(agent, body = {}, url = API + agent) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: JSON.stringify(body) });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(j.error || 'Request failed (' + r.status + ')');
+  return j;
+}
+const errBox = e => `<div class="alert alert-danger mb-0">${esc(e.message)}</div>`;
+
+/* Tabs */
+const tabs = [...document.querySelectorAll('[data-tab]')];
+function openTab(name) {
+  if (!document.getElementById('p-' + name)) name = 'recommend';
+  tabs.forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + name));
+  window.history.replaceState(null, '', '#' + name);
+}
+tabs.forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+if (location.hash) openTab(location.hash.slice(1));
+
+/* Suggestion chips */
+document.querySelectorAll('[data-fill] button').forEach(b => b.addEventListener('click', () => {
+  const form = document.querySelector(`[data-form="${b.parentElement.dataset.fill}"]`);
+  form.message.value = b.textContent; form.requestSubmit();
+}));
+
+/* Recommend */
+document.querySelector('[data-form="recommend"]').addEventListener('submit', async e => {
+  e.preventDefault(); const out = document.getElementById('out-recommend'); const q = e.target.message.value.trim(); if (!q) return;
+  out.innerHTML = thinking;
+  try {
+    const r = await api('recommend', { message: q });
+    out.innerHTML = (r.intro ? `<p class="mt-2">${esc(r.intro)}</p>` : '') + (r.items.length ? r.items.map(i => `
+      <div class="reco"><div class="mini" style="--h:${hue(i.category)}"></div><div>
+        <a href="${BOOK_URL(i.id)}"><b>${esc(i.title)}</b></a> ${chip(i.status)}<div class="text-muted">${esc(i.authors)} · ${esc(i.category)}</div>
+        <div class="mt-1">${esc(i.reason)}</div></div></div>`).join('') : '<p class="text-muted">No matching book found. Try describing the topic differently.</p>');
+  } catch (err) { out.innerHTML = errBox(err); }
+});
+
+/* Chat assistant */
+document.querySelector('[data-form="assist"]').addEventListener('submit', async e => {
+  e.preventDefault(); const chat = document.getElementById('chat'); const q = e.target.message.value.trim(); if (!q) return;
+  e.target.message.value = '';
+  chat.insertAdjacentHTML('beforeend', `<div class="msg u">${esc(q)}</div><div class="msg a" id="pending">${thinking}</div>`);
+  chat.scrollTop = chat.scrollHeight;
+  const pending = document.getElementById('pending');
+  try {
+    const r = await api('assist', { message: q, history: chatHistory });
+    chatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: r.answer });
+    pending.innerHTML = md(r.answer);
+  } catch (err) { pending.innerHTML = esc(err.message); }
+  pending.removeAttribute('id'); chat.scrollTop = chat.scrollHeight;
+});
+
+{% if is_granted('ROLE_AGENT') %}
+/* Analysis */
+document.querySelector('[data-form="analyze"]').addEventListener('submit', async e => {
+  e.preventDefault(); const out = document.getElementById('out-analyze'); out.innerHTML = thinking;
+  try {
+    const r = await api('analyze', { message: e.target.message.value.trim() });
+    const rows = r.stats.books_per_category, max = Math.max(1, ...rows.map(x => +x.books));
+    out.innerHTML = `<div class="row g-4 mt-1"><div class="col-lg-7">${md(r.answer)}</div><div class="col-lg-5"><h3 style="font-size:16px">Books per category</h3>` +
+      rows.map(x => `<div class="bar-row"><span>${esc(x.name)}</span><span class="bar"><i style="width:${(x.books / max * 100).toFixed(0)}%"></i></span><b>${x.books}</b></div>`).join('') + '</div></div>';
+  } catch (err) { out.innerHTML = errBox(err); }
+});
+
+/* Run-style agents */
+document.querySelectorAll('[data-run]').forEach(btn => btn.addEventListener('click', async () => {
+  const name = btn.dataset.run, out = document.getElementById('out-' + name);
+  out.innerHTML = thinking; btn.disabled = true;
+  try {
+    const r = await api(name);
+    if (name === 'acquisition') out.innerHTML = md(r.answer);
+    if (name === 'audit') out.innerHTML = r.count === 0 ? '<div class="alert alert-success mb-0">All records look consistent.</div>' :
+      `<p><b>${r.count}</b> record${r.count > 1 ? 's' : ''} need attention.</p>` + r.items.map(i => `
+        <div class="draft"><div class="d-flex justify-content-between gap-3 flex-wrap"><div><b>${esc(i.title)}</b><div class="text-muted">${esc(i.authors || 'No author')} · ${esc(i.category)}</div></div><a class="btn btn-ghost btn-sm align-self-start" href="${EDIT_URL(i.id)}">Edit book</a></div>
+        <div class="mt-2 d-flex gap-2 flex-wrap">${i.problems.map(p => `<span class="chip chip-warn">${esc(p)}</span>`).join('')}</div>
+        ${i.suggestion ? `<div class="mt-3 p-3" style="background:#f4f6fb;border-radius:10px"><i class="bi bi-stars me-1"></i>${esc(i.suggestion)}</div>` : ''}</div>`).join('');
+    if (name === 'overdue') renderDrafts(out, r.drafts);
+  } catch (err) { out.innerHTML = errBox(err); }
+  btn.disabled = false;
+}));
+
+function renderDrafts(out, drafts) {
+  if (!drafts.length) { out.innerHTML = '<div class="alert alert-success mb-0">No overdue loans. Nothing to send.</div>'; return; }
+  out.innerHTML = drafts.map((d, n) => `
+    <div class="draft" data-n="${n}"><div class="d-flex justify-content-between flex-wrap gap-2 mb-2"><div><b>${esc(d.name)}</b> <span class="text-muted">&lt;${esc(d.email)}&gt;</span><div class="text-muted">${d.books.map(esc).join(', ')}</div></div><span class="chip chip-overdue">${d.maxDaysLate} days late</span></div>
+      <input class="form-control mb-2" value="${esc(d.subject)}" aria-label="Subject">
+      <textarea class="form-control mb-2" rows="7" aria-label="Message">${esc(d.body)}</textarea>
+      <div class="d-flex align-items-center gap-3"><button class="btn btn-brand btn-sm">Approve &amp; send</button><span class="status text-muted"></span></div></div>`).join('');
+  out.querySelectorAll('.draft').forEach(el => el.querySelector('button').addEventListener('click', async ev => {
+    const d = drafts[el.dataset.n], btn = ev.target, st = el.querySelector('.status');
+    btn.disabled = true; st.textContent = 'Sending…';
+    try {
+      await api('', { studentId: d.studentId, subject: el.querySelector('input').value, body: el.querySelector('textarea').value }, SEND_URL);
+      st.innerHTML = '<span class="text-success"><i class="bi bi-check-circle"></i> Sent to ' + esc(d.email) + '</span>';
+    } catch (err) { st.innerHTML = '<span class="text-danger">' + esc(err.message) + '</span>'; btn.disabled = false; }
+  }));
+}
+{% endif %}
+</script>
+{% endblock %}

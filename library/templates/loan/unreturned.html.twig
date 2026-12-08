@@ -1,0 +1,14 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as m %}
+{% block title %}Books not returned{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Books not returned</h1><p>{{ loans|length }} book{{ loans|length == 1 ? '' : 's' }} currently out. Most urgent first.</p></div>
+    <a class="btn btn-ghost" href="{{ path('app_ai') }}#overdue"><i class="bi bi-stars me-1"></i> Draft reminders with AI</a></div>
+<div class="card-x flush">
+{% if loans %}<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Book</th><th>Reader</th><th>Contact</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody>
+{% for l in loans %}<tr><td><b>{{ l.book.title }}</b></td><td>{{ l.student.fullName }}</td><td><a href="mailto:{{ l.student.email }}">{{ l.student.email }}</a></td><td>{{ l.dueAt|date('d M Y') }}</td>
+<td>{% if l.isOverdue %}<span class="chip chip-overdue">{{ l.daysLate }} days late</span>{% else %}<span class="chip chip-borrowed">On time</span>{% endif %}</td>
+<td class="text-end"><form method="post" action="{{ path('staff_return', {id: l.id}) }}"><input type="hidden" name="_token" value="{{ csrf_token('return' ~ l.id) }}"><button class="btn btn-brand btn-sm">Register return</button></form></td></tr>{% endfor %}
+</tbody></table></div>{% else %}{{ m.empty('check2-circle', 'Every book is back on the shelf.') }}{% endif %}
+</div>
+{% endblock %}

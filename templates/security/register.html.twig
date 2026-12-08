@@ -1,0 +1,22 @@
+{% extends 'base.html.twig' %}
+{% block title %}Create account{% endblock %}
+{% block body %}
+<div class="auth">
+    <section class="auth-art">
+        <a class="brand" href="#" style="padding:0"><span class="brand-mark"><i class="bi bi-journal-bookmark-fill"></i></span><span><b>ISET Library</b><small>Sfax</small></span></a>
+        <h1 class="display">Your reading list starts here.</h1>
+        <div class="spines" aria-hidden="true">{% for h in [200, 30, 280, 130, 350, 60, 170] %}<i style="--h:{{ h }};height:{{ 110 + (loop.index * 41) % 100 }}px"></i>{% endfor %}</div>
+    </section>
+    <section class="auth-form">
+        <div class="box">
+            <h2 style="font-size:30px">Create your account</h2>
+            <p class="text-muted mb-4">Student accounts can browse, reserve and ask the AI librarian.</p>
+            {{ form_start(form) }}
+                {{ form_row(form.fullName) }}{{ form_row(form.studentNumber) }}{{ form_row(form.email) }}{{ form_row(form.plainPassword) }}
+                <button class="btn btn-brand w-100 py-2 mt-2" type="submit">Create account</button>
+            {{ form_end(form) }}
+            <p class="mt-4 mb-0 text-muted">Already registered? <a href="{{ path('app_login') }}">Sign in</a></p>
+        </div>
+    </section>
+</div>
+{% endblock %}

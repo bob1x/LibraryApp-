@@ -1,0 +1,11 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as m %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Users</h1><p>{{ users|length }} account{{ users|length == 1 ? '' : 's' }}.</p></div></div>
+<div class="card-x flush"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Student no.</th><th>Role</th><th>Books out</th><th>Joined</th></tr></thead><tbody>
+{% for u in users %}<tr><td><span class="d-inline-flex align-items-center gap-2"><span class="avatar" style="width:30px;height:30px;font-size:12px;background:#dfe5f7;color:var(--ink)">{{ u.initials }}</span><b>{{ u.fullName }}</b></span></td>
+<td>{{ u.email }}</td><td>{{ u.studentNumber ?: '—' }}</td><td>{% if u.isAgent %}<span class="chip chip-borrowed">Agent</span>{% else %}<span class="chip chip-returned">Student</span>{% endif %}</td>
+<td>{{ open[u.id] ?? 0 }}</td><td>{{ u.createdAt|date('d M Y') }}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

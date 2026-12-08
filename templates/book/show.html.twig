@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as m %}
+{% block title %}{{ book.title }}{% endblock %}
+{% block content %}
+<a href="{{ path('app_books') }}" class="text-muted d-inline-block mb-3"><i class="bi bi-arrow-left"></i> All books</a>
+<div class="row g-4">
+    <div class="col-md-4 col-lg-3">{{ m.cover(book, true) }}</div>
+    <div class="col-md-8 col-lg-9">
+        <div class="card-x">
+            <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                <div><h1 style="font-size:32px" class="mb-1">{{ book.title }}</h1><div class="text-muted fs-5">{{ book.authorNames ?: 'Author unknown' }}</div></div>
+                {{ m.chip(book.status) }}
+            </div>
+            <p class="mt-3" style="max-width:68ch">{{ book.summary ?: 'No summary has been written for this book yet.' }}</p>
+            <dl class="dl row mt-4 mb-0">
+                <div class="col-6 col-md-3"><dt>Category</dt><dd><a href="{{ path('app_books', {category: book.category.id}) }}">{{ book.category }}</a></dd></div>
+                <div class="col-6 col-md-3"><dt>Publisher</dt><dd><a href="{{ path('app_books', {publisher: book.publisher.id}) }}">{{ book.publisher }}</a></dd></div>
+                <div class="col-6 col-md-3"><dt>Year</dt><dd>{{ book.publicationYear ?: '—' }}</dd></div>
+                <div class="col-6 col-md-3"><dt>ISBN</dt><dd>{{ book.isbn ?: '—' }}</dd></div>
+            </dl>
+            <hr>
+            {% if is_granted('ROLE_AGENT') %}
+                <a class="btn btn-ghost" href="{{ path('staff_book_edit', {id: book.id}) }}"><i class="bi bi-pencil me-1"></i> Edit book</a>
+            {% elseif book.status == 'available' %}
+                <form method="post" action="{{ path('app_book_reserve', {id: book.id}) }}" class="d-flex align-items-center gap-3 flex-wrap">
+                    <input type="hidden" name="_token" value="{{ csrf_token('reserve' ~ book.id) }}">
+                    <button class="btn btn-brand btn-lg"><i class="bi bi-bookmark-plus me-1"></i> Reserve for 24 hours</button>
+                    <span class="text-muted">Collect it at the desk. If it isn't borrowed within 24 h, the hold is released.</span>
+                </form>
+            {% else %}
+                <div class="text-muted"><i class="bi bi-info-circle me-1"></i> This book is {{ book.status }} right now. Check back later or ask the AI librarian for a similar title.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
